@@ -1,0 +1,729 @@
+<!-- FOG OF PEOPLE — Publisher tease (Vasquez grab-lock + live approval queue) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400;1,9..144,500&family=Spectral:ital,wght@0,400;0,500;1,400;1,500&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<!-- FOG OF PEOPLE — themed audio transport bar (drop-in) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400&family=Spectral:ital,wght@0,400;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+  /* ---- demo backdrop (delete when embedding) ---- */
+  .fa-demo{min-height:120vh; background:
+      radial-gradient(120% 60% at 12% -6%, rgba(255,255,255,.34), transparent 55%),
+      repeating-linear-gradient(0deg, transparent 0 38px, rgba(26,24,19,.013) 38px 39px), #E7E1CF;
+    font-family:'Spectral',Georgia,serif; color:#1A1813; padding:48px clamp(18px,5vw,40px) 140px}
+  .fa-demo .note{max-width:620px; border:1px solid rgba(26,24,19,.3); background:#DFD8C3; padding:22px 24px}
+  .fa-demo .note h1{font-family:'Fraunces',serif; font-weight:500; font-size:26px; margin:0 0 8px; letter-spacing:-.01em}
+  .fa-demo .note p{font-size:14.5px; color:#4B4638; line-height:1.6; margin:0 0 8px}
+  .fa-demo .note code{font-family:'IBM Plex Mono',monospace; font-size:12.5px; color:#9B3326; background:rgba(155,51,38,.07); padding:1px 5px; border-radius:2px}
+
+  /* ============ PLAYER ============ */
+  :root{
+    --fa-paper:#E7E1CF; --fa-paper2:#DFD8C3; --fa-ink:#1A1813; --fa-ink2:#4B4638; --fa-ink3:#827A63;
+    --fa-rule:rgba(26,24,19,.18); --fa-rule2:rgba(26,24,19,.32); --fa-stamp:#9B3326; --fa-alive:#5C7A2E;
+    --fa-mono:'IBM Plex Mono',ui-monospace,monospace; --fa-serif:'Spectral',Georgia,serif; --fa-disp:'Fraunces',serif;
+  }
+  #fa-player{position:fixed; left:0; right:0; bottom:0; z-index:40; font-family:var(--fa-serif);
+    background:linear-gradient(180deg,#E4DDC9,#D8CFB7); border-top:1px solid var(--fa-rule2);
+    box-shadow:0 -14px 34px -24px rgba(26,24,19,.7); -webkit-font-smoothing:antialiased}
+  #fa-player .fa-wrap{max-width:1100px; margin:0 auto; padding:0 clamp(12px,4vw,28px)}
+
+  /* seek line across the very top edge */
+  .fa-seek{position:relative; height:5px; cursor:pointer; background:rgba(26,24,19,.12); outline:none}
+  .fa-seek .fa-buf{position:absolute; left:0; top:0; bottom:0; width:0; background:rgba(26,24,19,.14)}
+  .fa-seek .fa-fill{position:absolute; left:0; top:0; bottom:0; width:0; background:var(--fa-stamp)}
+  .fa-seek .fa-head{position:absolute; top:50%; width:9px; height:9px; margin:-4.5px 0 0 -4.5px; left:0;
+    background:var(--fa-stamp); border:1px solid #E7E1CF; border-radius:50%; opacity:0; transition:opacity .15s}
+  .fa-seek:hover .fa-head, .fa-seek:focus-visible .fa-head{opacity:1}
+  .fa-seek:focus-visible{box-shadow:inset 0 0 0 1px var(--fa-stamp)}
+
+  .fa-bar{display:flex; align-items:center; gap:clamp(10px,2.5vw,20px); height:60px}
+
+  /* transport button */
+  .fa-btn{flex:none; display:inline-flex; align-items:center; justify-content:center; cursor:pointer;
+    background:transparent; border:1px solid var(--fa-rule2); color:var(--fa-ink); border-radius:3px; padding:0;
+    transition:background .15s,color .15s,border-color .15s}
+  .fa-btn:hover,.fa-btn:focus-visible{background:var(--fa-ink); color:var(--fa-paper); border-color:var(--fa-ink); outline:none}
+  .fa-btn:focus-visible{box-shadow:0 0 0 2px rgba(155,51,38,.5)}
+  .fa-play{width:38px; height:38px}
+  .fa-play svg{width:16px; height:16px}
+  .fa-mute{width:30px; height:30px}
+  .fa-mute svg{width:15px; height:15px}
+  .fa-icon-pause{display:none}
+  #fa-player.fa-on .fa-icon-play{display:none}
+  #fa-player.fa-on .fa-icon-pause{display:inline}
+
+  /* now-playing block */
+  .fa-meta{flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:2px}
+  .fa-np{display:flex; align-items:center; gap:8px; font-family:var(--fa-mono); font-size:9.5px;
+    letter-spacing:.22em; text-transform:uppercase; color:var(--fa-stamp)}
+  .fa-dot{width:7px; height:7px; border-radius:50%; background:var(--fa-ink3); flex:none}
+  #fa-player.fa-on .fa-dot{background:var(--fa-stamp); animation:fa-pulse 1.6s ease-in-out infinite}
+  @keyframes fa-pulse{0%,100%{box-shadow:0 0 0 0 rgba(155,51,38,.5); opacity:1}50%{box-shadow:0 0 0 5px rgba(155,51,38,0); opacity:.7}}
+  @media (prefers-reduced-motion:reduce){#fa-player.fa-on .fa-dot{animation:none}}
+  .fa-title{font-family:var(--fa-disp); font-weight:500; font-size:16px; letter-spacing:-.01em; color:var(--fa-ink);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .fa-title em{font-family:var(--fa-serif); font-style:italic; font-weight:400; color:var(--fa-ink2); font-size:14px}
+
+  .fa-time{flex:none; font-family:var(--fa-mono); font-size:11px; letter-spacing:.05em; color:var(--fa-ink3); white-space:nowrap}
+
+  /* volume cluster */
+  .fa-vol{flex:none; display:flex; align-items:center; gap:9px}
+  .fa-range{-webkit-appearance:none; appearance:none; width:96px; height:5px; border-radius:3px; outline:none; cursor:pointer;
+    background:linear-gradient(to right, var(--fa-ink) 0%, var(--fa-ink) 80%, rgba(26,24,19,.16) 80%, rgba(26,24,19,.16) 100%)}
+  .fa-range::-webkit-slider-thumb{-webkit-appearance:none; appearance:none; width:13px; height:13px; border-radius:50%;
+    background:var(--fa-paper); border:1.5px solid var(--fa-ink); cursor:pointer; transition:border-color .15s, background .15s}
+  .fa-range:hover::-webkit-slider-thumb,.fa-range:focus-visible::-webkit-slider-thumb{border-color:var(--fa-stamp); background:var(--fa-stamp)}
+  .fa-range::-moz-range-thumb{width:13px; height:13px; border-radius:50%; background:var(--fa-paper); border:1.5px solid var(--fa-ink); cursor:pointer}
+  .fa-range:hover::-moz-range-thumb,.fa-range:focus-visible::-moz-range-thumb{border-color:var(--fa-stamp); background:var(--fa-stamp)}
+  .fa-range::-moz-range-track{height:5px; border-radius:3px; background:transparent}
+  .fa-range:focus-visible{box-shadow:0 0 0 2px rgba(155,51,38,.4); border-radius:3px}
+
+  @media (max-width:620px){
+    .fa-time{display:none}
+    .fa-range{width:64px}
+    .fa-np{font-size:9px; letter-spacing:.16em}
+  }
+  @media (max-width:420px){ .fa-vol .fa-range{display:none} }
+</style>
+
+<!-- ====== demo backdrop (remove this wrapper when embedding) ====== -->
+<div class="fa-demo">
+  <div class="note">
+    <h1>Audio transport &mdash; drop-in</h1>
+    <p>The bar is pinned at the bottom. To use it on the pitch page: paste the <code>#fa-player</code> block, its <code>&lt;style&gt;</code>, and its <code>&lt;script&gt;</code> in, then set two things:</p>
+    <p>1 &mdash; the file in <code>&lt;audio src="YOUR_TRACK.mp3"&gt;</code> (relative path or URL).<br>
+       2 &mdash; the track name in the <code>.fa-title</code> element.</p>
+    <p>Also add <code>padding-bottom:72px</code> to the page body so the bar never covers the footer. It starts paused (browsers block autoplay); press play to begin.</p>
+  </div>
+</div>
+
+<!-- ====== PLAYER (this is the part you embed) ====== -->
+<div id="fa-player" data-volume="0.7">
+  <audio id="fa-audio" src="YOUR_TRACK.mp3" preload="metadata"></audio>
+
+  <div class="fa-seek" id="fa-seek" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <div class="fa-buf"></div>
+    <div class="fa-fill" id="fa-fill"></div>
+    <div class="fa-head" id="fa-head"></div>
+  </div>
+
+  <div class="fa-wrap">
+    <div class="fa-bar">
+      <button class="fa-btn fa-play" id="fa-toggle" type="button" aria-label="Play">
+        <span class="fa-icon-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span>
+        <span class="fa-icon-pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg></span>
+      </button>
+
+      <div class="fa-meta">
+        <div class="fa-np"><span class="fa-dot"></span><span>Now Playing &middot; Sample Track</span></div>
+        <div class="fa-title" id="fa-title">Time Doesn't Exist Here <em>&mdash; void stasis</em></div>
+      </div>
+
+      <div class="fa-time"><span id="fa-cur">0:00</span> / <span id="fa-dur">0:00</span></div>
+
+      <div class="fa-vol">
+        <button class="fa-btn fa-mute" id="fa-mutebtn" type="button" aria-label="Mute" aria-pressed="false">
+          <span class="fa-icon-vol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9H4z" fill="currentColor"/><path d="M16 8.5a4 4 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+          <span class="fa-icon-muted" style="display:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 5V4L8 9H4z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+        </button>
+        <input class="fa-range" id="fa-vol" type="range" min="0" max="1" step="0.01" value="0.7" aria-label="Volume">
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var P=document.getElementById('fa-player'); if(!P) return;
+  var a=document.getElementById('fa-audio'),
+      toggle=document.getElementById('fa-toggle'),
+      seek=document.getElementById('fa-seek'), fill=document.getElementById('fa-fill'),
+      buf=P.querySelector('.fa-buf'), head=document.getElementById('fa-head'),
+      cur=document.getElementById('fa-cur'), dur=document.getElementById('fa-dur'),
+      mute=document.getElementById('fa-mutebtn'), vol=document.getElementById('fa-vol'),
+      iVol=mute.querySelector('.fa-icon-vol'), iMuted=mute.querySelector('.fa-icon-muted');
+
+  function fmt(t){ if(!isFinite(t)||t<0)t=0; var m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; }
+  function paintVol(v){ var p=Math.round(v*100); vol.style.background='linear-gradient(to right, var(--fa-ink) 0%, var(--fa-ink) '+p+'%, rgba(26,24,19,.16) '+p+'%, rgba(26,24,19,.16) 100%)'; }
+
+  /* init volume */
+  var v0=parseFloat(P.getAttribute('data-volume')); if(isNaN(v0))v0=0.7;
+  a.volume=v0; vol.value=v0; paintVol(v0); var lastVol=v0;
+
+  /* play / pause */
+  function setPlaying(on){ P.classList.toggle('fa-on',on); toggle.setAttribute('aria-label',on?'Pause':'Play'); }
+  toggle.addEventListener('click', function(){
+    if(a.paused){ var pr=a.play(); if(pr&&pr.catch) pr.catch(function(){}); } else { a.pause(); }
+  });
+  a.addEventListener('play', function(){ setPlaying(true); });
+  a.addEventListener('pause', function(){ setPlaying(false); });
+  a.addEventListener('ended', function(){ setPlaying(false); });
+
+  /* time + progress */
+  a.addEventListener('loadedmetadata', function(){ dur.textContent=fmt(a.duration); });
+  a.addEventListener('timeupdate', function(){
+    var d=a.duration||0, p=d?(a.currentTime/d):0;
+    fill.style.width=(p*100)+'%'; head.style.left=(p*100)+'%';
+    cur.textContent=fmt(a.currentTime);
+    seek.setAttribute('aria-valuenow', Math.round(p*100));
+  });
+  a.addEventListener('progress', function(){
+    try{ if(a.buffered.length&&a.duration){ buf.style.width=((a.buffered.end(a.buffered.length-1)/a.duration)*100)+'%'; } }catch(e){}
+  });
+
+  /* seek (click + keyboard) */
+  function seekTo(clientX){
+    var r=seek.getBoundingClientRect(), p=(clientX-r.left)/r.width; p=p<0?0:(p>1?1:p);
+    if(a.duration) a.currentTime=p*a.duration;
+  }
+  seek.addEventListener('click', function(e){ seekTo(e.clientX); });
+  seek.addEventListener('keydown', function(e){
+    if(!a.duration) return;
+    if(e.key==='ArrowRight'){ a.currentTime=Math.min(a.duration,a.currentTime+5); e.preventDefault(); }
+    else if(e.key==='ArrowLeft'){ a.currentTime=Math.max(0,a.currentTime-5); e.preventDefault(); }
+  });
+
+  /* volume */
+  vol.addEventListener('input', function(){
+    var v=parseFloat(vol.value); a.volume=v; a.muted=(v===0); paintVol(v);
+    if(v>0) lastVol=v;
+    reflectMute();
+  });
+
+  /* mute */
+  function reflectMute(){
+    var m=a.muted||a.volume===0;
+    iVol.style.display=m?'none':'inline'; iMuted.style.display=m?'inline':'none';
+    mute.setAttribute('aria-pressed', m?'true':'false');
+    mute.setAttribute('aria-label', m?'Unmute':'Mute');
+  }
+  mute.addEventListener('click', function(){
+    if(a.muted||a.volume===0){ a.muted=false; var v=lastVol>0?lastVol:0.7; a.volume=v; vol.value=v; paintVol(v); }
+    else { a.muted=true; vol.value=0; paintVol(0); }
+    reflectMute();
+  });
+  reflectMute();
+})();
+</script>
+
+<style>
+  :root{
+    --paper:#E7E1CF; --paper-2:#DFD8C3; --paper-3:#D6CDB6;
+    --ink:#1A1813; --ink-2:#4B4638; --ink-3:#827A63;
+    --rule:rgba(26,24,19,.16); --rule-2:rgba(26,24,19,.30);
+    --terminal:#16150f; --terminal-tx:#d8d6cc; --terminal-dim:#8f8d82;
+    --alive:#5C7A2E; --alive-bright:#97C459; --dead:#A33B3B; --dead-bright:#F09595;
+    --stamp:#9B3326; --gold:#917330;
+    --serif:'Spectral',Georgia,serif; --display:'Fraunces',Georgia,serif; --mono:'IBM Plex Mono',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  .pp{background:var(--paper); color:var(--ink); font-family:var(--serif); line-height:1.6; -webkit-font-smoothing:antialiased;
+    background-image:radial-gradient(120% 60% at 12% -6%, rgba(255,255,255,.34), transparent 55%),
+      repeating-linear-gradient(0deg, transparent 0 38px, rgba(26,24,19,.013) 38px 39px);}
+  .wrap{max-width:980px; margin:0 auto; padding:0 clamp(18px,5vw,40px)}
+  .narrow{max-width:760px}
+
+  @keyframes rise{from{opacity:0; transform:translateY(16px)} to{opacity:1; transform:none}}
+  .reveal{opacity:0}
+  .reveal.in{animation:rise .8s cubic-bezier(.2,.7,.2,1) both}
+  @media (prefers-reduced-motion:reduce){.reveal{opacity:1 !important; animation:none !important}}
+  @keyframes caret{50%{opacity:0}}
+
+  .topbar{position:sticky; top:0; z-index:30; background:rgba(231,225,207,.88); backdrop-filter:blur(7px); border-bottom:1px solid var(--rule)}
+  .topbar .row{display:flex; justify-content:space-between; align-items:center; height:54px}
+  .topbar .bm{font-family:var(--mono); font-size:12px; font-weight:600; letter-spacing:.2em; text-transform:uppercase; color:var(--ink)}
+  .topbar .rt{font-family:var(--mono); font-size:10.5px; letter-spacing:.16em; text-transform:uppercase; color:var(--ink-3); display:flex; gap:18px; align-items:center}
+  .topbar a{color:var(--ink-3); text-decoration:none}
+  .topbar a.cta{color:var(--stamp); border:1px solid rgba(155,51,38,.5); border-radius:3px; padding:5px 11px}
+  @media (max-width:560px){.topbar .rt span.hideS{display:none}}
+
+  .sec{padding:clamp(54px,9vw,104px) 0; border-bottom:1px solid var(--rule)}
+  .eyebrow{font-family:var(--mono); font-size:11px; letter-spacing:.3em; text-transform:uppercase; color:var(--stamp); margin:0 0 18px}
+  .lead{font-size:clamp(16px,2.2vw,18px); color:var(--ink-2); max-width:62ch}
+  .lead strong{color:var(--ink); font-weight:500} .lead em{font-style:italic; color:var(--ink)}
+  .h2{font-family:var(--display); font-optical-sizing:auto; font-weight:500; font-size:clamp(30px,5.4vw,52px); line-height:1.02; letter-spacing:-.02em; margin:0 0 18px}
+
+  .hero{padding:clamp(46px,8vw,86px) 0 clamp(40px,6vw,64px)}
+  .htag{font-family:var(--mono); font-size:11px; letter-spacing:.26em; text-transform:uppercase; color:var(--ink-3); margin:0 0 22px}
+  .wordmark{font-family:var(--display); font-optical-sizing:auto; font-weight:600; font-size:clamp(58px,14vw,140px); line-height:.82; letter-spacing:-.035em; margin:0; color:var(--ink)}
+  .wordmark .of{font-weight:400; font-style:italic; color:var(--ink-2)}
+  .logline{font-family:var(--serif); font-size:clamp(18px,2.8vw,24px); line-height:1.4; color:var(--ink); max-width:30ch; margin:30px 0 0}
+  .posline{font-family:var(--mono); font-size:clamp(12px,1.8vw,14px); letter-spacing:.04em; color:var(--ink-2); margin:18px 0 0}
+  .posline b{color:var(--stamp); font-weight:600}
+  .chips{display:flex; flex-wrap:wrap; gap:9px; margin:30px 0 0}
+  .chip{font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-2); border:1px solid var(--rule-2); border-radius:999px; padding:5px 12px}
+  .chip.hot{color:var(--stamp); border-color:rgba(155,51,38,.45)}
+
+  .manifest{margin:clamp(34px,6vw,52px) 0 0; border:1px solid var(--rule-2); position:relative; overflow:hidden; background:var(--paper-2)}
+  .manifest .mhd{display:flex; justify-content:space-between; font-family:var(--mono); font-size:10px; letter-spacing:.2em; text-transform:uppercase; color:var(--ink-3); padding:11px 16px; border-bottom:1px solid var(--rule)}
+  .mrow{display:grid; grid-template-columns:50px 1fr 86px; align-items:center; gap:12px; padding:9px 16px}
+  .mrow + .mrow{border-top:1px solid var(--rule)}
+  .mrow .midx{font-family:var(--mono); font-size:11px; color:var(--ink-3)}
+  .mrow .bar{height:13px; background:var(--ink); border-radius:1px; opacity:.85}
+  .mrow .grade{font-family:var(--mono); font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-3); text-align:right}
+  .mrow.seen .name{font-family:var(--display); font-weight:500; font-size:15px; color:var(--ink); transition:opacity .4s}
+  .mrow.seen .name small{font-family:var(--mono); font-weight:400; font-size:11px; color:var(--ink-2)}
+  .mrow.seen .grade{color:var(--stamp); font-weight:600}
+  .mrow.seen .vsel{color:var(--stamp); margin-right:7px; animation:caret 1.05s steps(1) infinite}
+  .mrow.seen .track{font-family:var(--mono); font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--stamp); opacity:0; transition:opacity .35s}
+  @keyframes vselect{0%,100%{background:rgba(155,51,38,.05); box-shadow:inset 2px 0 0 rgba(155,51,38,.35)}50%{background:rgba(155,51,38,.17); box-shadow:inset 2px 0 0 rgba(155,51,38,.85)}}
+  .mrow.seen{animation:vselect 2.2s ease-in-out infinite}
+  .mrow.seen.lifted{animation:none; background:rgba(26,24,19,.03); box-shadow:none}
+  .mrow.seen.lifted .name{opacity:.32} .mrow.seen.lifted .vsel{opacity:.3} .mrow.seen.lifted .track{opacity:1}
+  @media (prefers-reduced-motion:reduce){.mrow.seen{animation:none; background:rgba(155,51,38,.1)}.mrow.seen .vsel{animation:none}}
+  .fog{position:absolute; inset:0; pointer-events:none; z-index:2; background:linear-gradient(100deg, rgba(231,225,207,0) 0%, rgba(231,225,207,.5) 30%, rgba(231,225,207,0) 58%); background-size:220% 100%; animation:drift 12s linear infinite; mix-blend-mode:screen}
+  @keyframes drift{from{background-position:140% 0}to{background-position:-90% 0}}
+  @media (prefers-reduced-motion:reduce){.fog{animation:none; background:linear-gradient(100deg, rgba(231,225,207,0), rgba(231,225,207,.3) 45%, rgba(231,225,207,0))}}
+  .mcap{font-family:var(--mono); font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-3); padding:10px 16px; border-top:1px solid var(--rule); position:relative; z-index:3}
+
+  /* ===== GRABBED VASQUEZ ROW (locked to top, grows downward) ===== */
+  #vpin{position:fixed; left:0; right:0; top:54px; z-index:25; transform:translateY(7px); opacity:0; pointer-events:none;
+    transition:transform .26s cubic-bezier(.2,.7,.2,1), opacity .2s ease;}
+  #vpin.show{transform:translateY(0); opacity:1; pointer-events:auto}
+  #vpin.gone{transform:translateY(-8px); opacity:0; pointer-events:none}
+  #vpin .vp-wrap{max-width:980px; margin:0 auto; padding:0 clamp(18px,5vw,40px)}
+  .vp-card{position:relative; background:var(--paper-2); border:1px solid var(--rule-2);
+    box-shadow:0 20px 44px -22px rgba(26,24,19,.6); overflow:hidden}
+  /* the grabbed row itself — same grid + look as a manifest seen-row */
+  .vp-row{display:grid; grid-template-columns:50px 1fr auto; align-items:center; gap:12px; padding:11px 16px; background:rgba(155,51,38,.06)}
+  .vp-row .vp-idx{font-family:var(--mono); font-size:11px; color:var(--ink-3)}
+  .vp-id{display:flex; align-items:baseline; gap:9px}
+  .vp-id .vp-name{font-family:var(--display); font-weight:500; font-size:16px; color:var(--ink)}
+  .vp-id .vp-role{font-family:var(--mono); font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-3)}
+  .vp-id .vp-grade{font-family:var(--mono); font-weight:600; font-size:13px; color:var(--stamp); opacity:0; transform:translateX(120px)}
+  #vpin.show .vp-id .vp-grade{animation:bslide .55s cubic-bezier(.2,.7,.2,1) .22s both}
+  @keyframes bslide{from{opacity:0; transform:translateX(120px)} to{opacity:1; transform:translateX(0)}}
+  @media (prefers-reduced-motion:reduce){#vpin.show .vp-id .vp-grade{animation:none; opacity:1; transform:none}}
+  .vp-track{font-family:var(--mono); font-size:10px; letter-spacing:.18em; text-transform:uppercase; color:var(--stamp); opacity:0; transition:opacity .3s ease, color .3s ease}
+  #vpin.show .vp-track{opacity:1; transition-delay:.5s}
+  .vp-track.green{color:var(--alive)}
+  .vp-track .vp-caret{display:inline-block; width:.5ch; margin-left:2px; animation:caret 1.05s steps(1) infinite}
+  @media (prefers-reduced-motion:reduce){.vp-track .vp-caret{animation:none; opacity:0}}
+
+  /* drawer that slides out from the bottom of the grabbed row */
+  .vp-drawer{padding:0 16px; max-height:0; opacity:0; overflow:hidden; transition:max-height .5s ease, opacity .4s ease, padding .4s ease}
+  #vpin.show .vp-drawer{max-height:90px; opacity:1; padding:0 16px 13px}
+  #vpin.deep .vp-drawer{max-height:300px}
+  .vp-sub{display:flex; gap:8px; flex-wrap:wrap; padding-top:11px}
+  .vp-sub .sr{font-family:var(--mono); font-size:10px; letter-spacing:.06em; padding:3px 8px; border:1px solid var(--rule-2); border-radius:3px; color:var(--ink-2)}
+  .vp-sub .sr.s{color:var(--ink); border-color:var(--ink-3); font-weight:600}
+  .vp-sub .sr.e{color:var(--dead); border-color:rgba(163,59,59,.5)}
+
+  .vtier{max-height:0; opacity:0; overflow:hidden; transition:max-height .5s ease, opacity .4s ease, margin .4s ease; margin-top:0}
+  #vpin.deep .vp-stats{max-height:200px; opacity:1; margin-top:13px}
+  #vpin.flaw .vflaw{max-height:90px; opacity:1; margin-top:11px}
+  .vp-stats{display:grid; grid-template-columns:1fr 1fr; gap:6px 22px}
+  @media (max-width:460px){.vp-stats{grid-template-columns:1fr}}
+  .st{display:flex; align-items:center; justify-content:space-between; gap:10px; border-bottom:1px solid var(--rule); padding-bottom:4px}
+  .st .sl{font-family:var(--mono); font-size:10.5px; color:var(--ink-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .st .sg{font-family:var(--mono); font-size:12px; font-weight:600; color:var(--ink); flex:none}
+  .st.lo .sg{color:var(--dead)}
+  .st .sg.tag{font-weight:400; font-size:10px; letter-spacing:.06em; color:var(--ink-3); text-transform:uppercase}
+
+  .vp-statswrap{position:relative}
+  .vflaw{position:relative; overflow:hidden; background:linear-gradient(180deg,#5a1410,#46100d); border:1px solid rgba(240,149,149,.35); border-radius:4px; padding:7px 12px}
+  .vflaw .flawtxt{font-family:var(--mono); font-size:11.5px; font-weight:600; letter-spacing:.02em; color:#FBE2DD; display:block; position:relative; z-index:1}
+  #vpin.flaw .vflaw{animation:flawpulse 1.7s ease-in-out infinite}
+  @keyframes flawpulse{0%,100%{box-shadow:0 0 0 0 rgba(208,72,60,0)}50%{box-shadow:0 0 18px 2px rgba(208,72,60,.55)}}
+  @media (prefers-reduced-motion:reduce){#vpin.flaw .vflaw{animation:none}}
+  .vflaw .censor{position:absolute; left:-3px; top:-3px; bottom:-3px; width:0; background:var(--ink); border-radius:2px; transition:width .55s cubic-bezier(.5,0,.2,1); z-index:4}
+  #vpin.redact .vflaw{overflow:visible; animation:none; box-shadow:none}
+  #vpin.redact .vflaw .censor{width:calc(100% + 6px)}
+
+  /* post-hire APPROVED stamp — oversized board stamp slammed across the stats */
+  .vp-stamp{position:absolute; left:50%; top:50%; z-index:6; pointer-events:none; white-space:nowrap;
+    font-family:var(--mono); font-size:clamp(26px,6.4vw,48px); font-weight:700; letter-spacing:.1em;
+    text-transform:uppercase; color:var(--alive); border:4px solid var(--alive); border-radius:7px; padding:6px 18px;
+    transform:translate(-50%,-50%) rotate(-12deg) scale(1.7); opacity:0;
+    box-shadow:0 0 0 2px rgba(92,122,46,.18) inset; text-shadow:0 1px 0 rgba(231,225,207,.35);}
+  #vpin.recruited .vp-stamp{opacity:.9; animation:stampSlam .42s cubic-bezier(.2,1.25,.3,1) both}
+  @keyframes stampSlam{
+    0%{opacity:0; transform:translate(-50%,-50%) rotate(-12deg) scale(1.7)}
+    55%{opacity:.96; transform:translate(-50%,-50%) rotate(-12deg) scale(.9)}
+    100%{opacity:.9; transform:translate(-50%,-50%) rotate(-12deg) scale(1)}}
+  @media (prefers-reduced-motion:reduce){#vpin.recruited .vp-stamp{animation:none; opacity:.9; transform:translate(-50%,-50%) rotate(-12deg) scale(1)}}
+
+  .wedge{display:grid; grid-template-columns:1fr 1fr; gap:34px; align-items:start}
+  @media (max-width:720px){.wedge{grid-template-columns:1fr; gap:24px}}
+  .wcard{border-left:2px solid var(--stamp); padding:2px 0 2px 20px}
+  .wcard .wt{font-family:var(--display); font-weight:500; font-size:20px; letter-spacing:-.01em; margin:0 0 6px}
+  .wcard .wd{font-size:14.5px; color:var(--ink-2); line-height:1.55}
+  .wcard .wd em{font-style:italic; color:var(--ink)}
+
+  .pillars{display:grid; grid-template-columns:repeat(2,1fr); gap:1px; background:var(--rule-2); border:1px solid var(--rule-2); margin-top:8px}
+  @media (max-width:680px){.pillars{grid-template-columns:1fr}}
+  .pil{background:var(--paper); padding:24px 22px 26px}
+  .pil .pn{font-family:var(--mono); font-size:10px; letter-spacing:.2em; color:var(--ink-3); text-transform:uppercase}
+  .pil .ph{font-family:var(--display); font-weight:500; font-size:22px; letter-spacing:-.01em; margin:8px 0 8px}
+  .pil .pd{font-size:14px; color:var(--ink-2); line-height:1.55}
+
+  .axis{border:1px solid var(--rule-2); background:var(--paper-2); padding:clamp(22px,4vw,34px); margin-top:14px}
+  .axis .al{font-family:var(--mono); font-size:11px; letter-spacing:.18em; text-transform:uppercase; color:var(--stamp); margin:0 0 12px}
+  .axis .aq{font-family:var(--display); font-style:italic; font-weight:400; font-size:clamp(19px,3vw,26px); line-height:1.28; margin:0 0 14px}
+  .axis .ag{display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-top:6px}
+  @media (max-width:560px){.axis .ag{grid-template-columns:1fr}}
+  .axis .ai{font-size:14px; color:var(--ink-2); line-height:1.55}
+  .axis .ai b{font-family:var(--mono); font-size:11px; letter-spacing:.08em; color:var(--ink); display:block; margin-bottom:4px; text-transform:uppercase}
+
+  .tone{background:radial-gradient(130% 120% at 50% -10%, #221f16 0%, #16150f 72%); color:#ECE6D6; border:none}
+  .tone .eyebrow{color:#c98d83} .tone .h2{color:#F4EEDF} .tone .lede{color:#bdb6a7} .tone .lede em{color:#ECE6D6}
+  .queuebar{display:flex; gap:18px; align-items:baseline; margin-top:24px; font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:#8f8d82}
+  .queuebar b{color:#ECE6D6; font-weight:600}
+  .queuebar .led{color:#F09595}
+  .approvals{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:12px; max-width:700px}
+  @media (max-width:560px){.approvals{grid-template-columns:1fr}}
+  .ac{position:relative; background:var(--paper); border-radius:5px; padding:16px; overflow:hidden; min-height:150px; display:flex; flex-direction:column}
+  .ac .ah{font-family:var(--mono); font-size:9.5px; letter-spacing:.14em; color:var(--ink-3); text-transform:uppercase}
+  .ac .at{font-family:var(--display); font-weight:500; font-size:16px; color:var(--ink); margin:5px 0 7px; line-height:1.1}
+  .ac .af{font-family:var(--mono); font-size:11px; line-height:1.7; color:var(--ink-2); flex:1}
+  .ac .af .lab{color:var(--ink-3)}
+  .ac .btn{margin-top:10px; width:100%; font-family:var(--mono); font-size:11px; font-weight:600; letter-spacing:.12em; color:var(--ink);
+    background:transparent; border:1.5px solid var(--ink); border-radius:3px; text-align:center; padding:7px; text-transform:uppercase; cursor:pointer; transition:background .15s, color .15s}
+  .ac .btn:hover,.ac .btn:focus-visible{background:var(--ink); color:var(--paper); outline:none}
+  .ac .btn:focus-visible{outline:2px solid var(--stamp); outline-offset:2px}
+  .ac .btn:disabled{opacity:.4; cursor:default; background:transparent; color:var(--ink)}
+  .ac .stamp{position:absolute; right:12px; top:34px; font-family:var(--mono); font-size:12px; font-weight:600; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--alive); border:2px solid var(--alive); border-radius:4px; padding:5px 9px; transform:rotate(-8deg) scale(1.3); opacity:0; transition:opacity .25s, transform .25s; pointer-events:none}
+  .ac.done .stamp{opacity:.9; transform:rotate(-8deg) scale(1)}
+  .ac.bad .stamp{color:var(--stamp); border-color:var(--stamp)}
+  .ac .conseq{font-family:var(--mono); font-size:10.5px; line-height:1.5; color:var(--dead); margin-top:8px; display:none}
+  .ac.done.bad .conseq{display:block}
+  .rd{position:relative; color:transparent; background:var(--ink); padding:.02em .28em; border-radius:1px; cursor:help; transition:background .25s, color .25s; outline:none}
+  .rd:hover,.rd:focus-visible{background:rgba(26,24,19,.07); color:var(--ink)}
+  .rd.cold:hover,.rd.cold:focus-visible{color:var(--stamp)}
+  .rd:focus-visible{outline:2px solid var(--stamp); outline-offset:1px}
+  @media (prefers-reduced-motion:reduce){.rd{transition:none}}
+  .tknife{font-family:var(--display); font-weight:500; font-size:clamp(20px,3.4vw,28px); line-height:1.16; color:#F2ECDD; margin:30px 0 0; max-width:30ch}
+  .tcap{font-family:var(--mono); font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:#8f8d82; margin:14px 0 0}
+
+  .feats{display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--rule-2); border:1px solid var(--rule-2); margin-top:10px}
+  @media (max-width:680px){.feats{grid-template-columns:1fr}}
+  .ft{background:var(--paper); padding:18px 18px 20px}
+  .ft .fn{font-family:var(--mono); font-size:10px; letter-spacing:.16em; color:var(--stamp); text-transform:uppercase; margin-bottom:8px}
+  .ft .fb{font-size:13.5px; color:var(--ink-2); line-height:1.5} .ft .fb b{color:var(--ink); font-weight:500}
+
+  .forfans{font-family:var(--display); font-weight:400; font-style:italic; font-size:clamp(20px,3.2vw,28px); line-height:1.3; color:var(--ink); margin:0; max-width:24ch}
+  .forfans b{font-style:normal; font-weight:500; color:var(--stamp)}
+  .market{font-size:14.5px; color:var(--ink-2); line-height:1.6; margin-top:22px; max-width:60ch} .market strong{color:var(--ink); font-weight:500}
+
+  .status{display:grid; grid-template-columns:1fr 1fr; gap:30px}
+  @media (max-width:720px){.status{grid-template-columns:1fr; gap:22px}}
+  .srow{display:grid; grid-template-columns:120px 1fr; gap:14px; padding:12px 0; border-top:1px solid var(--rule)}
+  .srow:first-child{border-top:none}
+  .srow .sk{font-family:var(--mono); font-size:10.5px; letter-spacing:.14em; color:var(--ink-3); text-transform:uppercase}
+  .srow .sv{font-size:14px; color:var(--ink); line-height:1.5} .srow .sv .ed{color:var(--stamp); font-family:var(--mono); font-size:12px}
+  .ask{border:1px solid var(--rule-2); background:var(--paper-2); padding:clamp(22px,4vw,30px)}
+  .ask .ak{font-family:var(--mono); font-size:11px; letter-spacing:.2em; color:var(--stamp); text-transform:uppercase; margin:0 0 12px}
+  .ask .at{font-family:var(--display); font-weight:500; font-size:clamp(22px,3.4vw,28px); line-height:1.1; margin:0 0 14px}
+  .ask .ad{font-size:14px; color:var(--ink-2); line-height:1.6}
+  .ask .contact{margin-top:18px; font-family:var(--mono); font-size:12px; letter-spacing:.04em; color:var(--ink)} .ask .contact .ed{color:var(--stamp)}
+
+  .pfoot{padding:36px 0 48px}
+  .pfoot .row{display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap}
+  .pfoot .fl{font-family:var(--mono); font-size:12px; letter-spacing:.2em; text-transform:uppercase; color:var(--ink); font-weight:600}
+  .pfoot .fr{font-family:var(--serif); font-style:italic; font-size:14px; color:var(--ink-3)}
+  .pfoot .meta{font-family:var(--mono); font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-3); margin-top:14px; opacity:.8}
+</style>
+
+<div class="pp">
+
+  <div class="topbar">
+    <div class="wrap row">
+      <span class="bm">Fog of People</span>
+      <span class="rt"><span class="hideS">Management sim &middot; PC</span><a href="#ask" class="cta">For Publishers</a></span>
+    </div>
+  </div>
+
+  <!-- GRABBED VASQUEZ ROW -->
+  <div id="vpin" aria-hidden="true">
+    <div class="vp-wrap">
+      <div class="vp-card">
+        <div class="vp-row">
+          <span class="vp-idx">003</span>
+          <span class="vp-id"><span class="vp-name">Vasquez, R.</span><span class="vp-role">guarding</span><span class="vp-grade">B</span></span>
+          <span class="vp-track"><span class="ttxt">Tracking</span><i class="vp-caret">&#9612;</i></span>
+        </div>
+        <div class="vp-drawer">
+          <div class="vp-sub">
+            <span class="sr s">Static Sentry &middot; S</span>
+            <span class="sr">Buddy &middot; C</span>
+            <span class="sr e">Roving Patrol &middot; E</span>
+          </div>
+          <div class="vp-statswrap">
+            <div class="vp-stats vtier">
+              <div class="st"><span class="sl">Detection Sensitivity</span><span class="sg">S</span></div>
+              <div class="st"><span class="sl">Response Criterion</span><span class="sg tag">shy</span></div>
+              <div class="st"><span class="sl">Vigilance Decrement Res.</span><span class="sg">S</span></div>
+              <div class="st lo"><span class="sl">Alarm Reaction Latency</span><span class="sg">E</span></div>
+              <div class="st"><span class="sl">Anomaly Detection</span><span class="sg">A</span></div>
+              <div class="st lo"><span class="sl">Postural Endurance</span><span class="sg">E</span></div>
+              <div class="st"><span class="sl">Bladder Capacity</span><span class="sg">A</span></div>
+              <div class="st"><span class="sl">Sleep-Debt Resistance</span><span class="sg">C</span></div>
+            </div>
+            <span class="vp-stamp">Approved</span>
+          </div>
+          <div class="vflaw vtier">
+            <span class="censor"></span>
+            <span class="flawtxt">&#9888; Defection Risk &mdash; ACTIVE &middot; caps Personnel Loyalty regardless of skill</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap">
+      <p class="htag reveal">Single-player management sim &middot; PC &middot; concept &amp; prototyping stage</p>
+      <h1 class="wordmark reveal">Fog <span class="of">of</span> People</h1>
+      <p class="logline reveal">Everyone you hire is a number you can't quite read. So is your company. So, in the end, are you.</p>
+      <p class="posline reveal"><b>Football Manager</b>'s granularity &nbsp;&times;&nbsp; <b>Metal Gear</b>'s recruitment &nbsp;&times;&nbsp; the detachment of <b>the boardroom</b>.</p>
+      <div class="chips reveal">
+        <span class="chip">Deep personnel sim</span><span class="chip">Recruitment as the verb</span><span class="chip">Ethics as a system</span><span class="chip hot">Seeking publishing partner</span>
+      </div>
+      <div class="manifest reveal" id="heroManifest">
+        <div class="fog"></div>
+        <div class="mhd"><span>Personnel Manifest</span><span>Resolution</span></div>
+        <div class="mrow"><span class="midx">001</span><span class="bar" style="width:70%"></span><span class="grade">L1</span></div>
+        <div class="mrow"><span class="midx">002</span><span class="bar" style="width:52%"></span><span class="grade">L1</span></div>
+        <div class="mrow seen" id="heroVasquez"><span class="midx">003</span><span class="name"><span class="vsel">&#9656;</span>Vasquez, R. <small>&mdash; guarding</small> <span class="track">&#9650; pinned</span></span><span class="grade">B&nbsp;?</span></div>
+        <div class="mrow"><span class="midx">004</span><span class="bar" style="width:80%"></span><span class="grade">L1</span></div>
+        <div class="mrow"><span class="midx">005</span><span class="bar" style="width:44%"></span><span class="grade">L2</span></div>
+        <div class="mcap">Select a subject to resolve. The rest are people you haven't paid to see.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- WEDGE -->
+  <section class="sec">
+    <div class="wrap">
+      <p class="eyebrow reveal">The wedge &middot; what a deep sim hasn't done before</p>
+      <h2 class="h2 reveal narrow">A headline grade can be perfectly correct and a total lie at the same time.</h2>
+      <p class="lead reveal" style="margin-bottom:34px">Football Manager taught a generation that a person is a stat block under a fuzzy scouting layer. <strong>Fog of People</strong> takes that one cruel step further: it separates <em>two</em> kinds of not-knowing, and builds a whole game in the gap between them.</p>
+      <div class="wedge">
+        <div class="wcard reveal">
+          <p class="wt">The honest lie</p>
+          <p class="wd">Vasquez reads "Guarding: B." True &mdash; it's a correct <em>average</em>.<br> It's also an S-grade static sentry and an E-grade patrolman wearing one letter. The grade misleads precisely <em>because</em> it's accurate. Reading it and trusting it is the most defensible decision in the game, and the one that damns you.</p>
+        </div>
+        <div class="wcard reveal">
+          <p class="wt">Two errors that don't behave alike</p>
+          <p class="wd"><em>Observational fuzz</em> - your read is noisy; a better scout fixes it.<br> <em>Aggregation loss</em> - even a perfectly-known grade has thrown the detail away; the only fix is to resolve <em>deeper</em>, not scout <em>harder</em>. FM models the first. Nothing models the second. That asymmetry is the design.</p>
+        </div>
+      </div>
+      <div class="axis reveal" id="axisBlock">
+        <p class="al">The proof it's a different kind of sim &middot; subject 003 resolving &#9656;</p>
+        <p class="aq">Every role earns one axis no personnel sim has split before. <br>For the sentry, it's signal detection itself:</p>
+        <div class="ag">
+          <p class="ai"><b>Detection Sensitivity &mdash; S</b> Can he actually tell a real infiltrator from a fox in the wire? Vasquez grades S... almost nothing gets past him.</p>
+          <p class="ai"><b>Response Criterion &mdash; shy</b> How trigger-happy is he about calling it? Shy &mdash; he might let a real one walk before he'll risk a false alarm. Miss vs false alarm carry wildly asymmetric costs, and you staff for one or the other.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PILLARS -->
+  <section class="sec" id="pillarsSec">
+    <div class="wrap">
+      <p class="eyebrow reveal">Four pillars</p>
+      <h2 class="h2 reveal narrow">One loop: acquire under fog, deploy on a guess, live with the result.</h2>
+      <div class="pillars reveal">
+        <div class="pil"><div class="pn">01</div><div class="ph">Recruitment is the verb</div><div class="pd"><em>Taking people:</em> Scouting, courting, vetting, poaching, paying - is the core loop, not a side menu. <br><em>A two-sided market:</em> while you appraise the recruit, the recruit appraises you.</div></div>
+        <div class="pil"><div class="pn">02</div><div class="ph">Hidden truth, layered fog</div><div class="pd">A person resolves through four layers, from a one-letter grade down to ~70 atomic stats. You buy clarity by the inch &mdash; a glance is cheap, the truth is expensive &mdash; and most hires you never fully see.</div></div>
+        <div class="pil"><div class="pn">03</div><div class="ph">Ethics as a system, not a slider</div><div class="pd">An atrocity-tolerant outfit attracts predators, who commit more atrocities, who attract more predators. <br>The company drifts toward a character you never chose from a menu &mdash; only nodded at, once, near a deadline.</div></div>
+        <div class="pil"><div class="pn">04</div><div class="ph">Load the dice, then watch</div><div class="pd">You never touch the trigger. All skill is preparation; operations auto-resolve while you watch the bet you placed under fog pay out: Football Manager's match-engine relationship, pointed at a war.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TONE + LIVE QUEUE -->
+  <section class="sec tone" id="toneSec">
+    <div class="wrap">
+      <p class="eyebrow reveal">The voice &middot; a comedy with the lights about to come up</p>
+      <h2 class="h2 reveal narrow">The same Approve button prices a coffee budget and a body count.</h2>
+      <p class="lede reveal">The register is dry, venal satire &mdash; vain operators, a CEO weighing lives like a fleet lease. You laugh. You're <em>supposed</em> to. The chrome is built so the flippant interface that clears an expense report clears the worst day of a hundred people's lives without changing a single pixel. Try it: the queue is live. The redacted notes only resolve if you <em>choose</em> to look.</p>
+      <div class="queuebar reveal"><span>Approved: <b id="qApproved">0</b></span><span>Queue: <b id="qLeft">12</b></span><span class="led">Atrocity ledger: <b id="qLedger">0</b></span></div>
+      <div class="approvals reveal">
+        <div class="ac" id="slotA"></div>
+        <div class="ac" id="slotB"></div>
+      </div>
+      <p class="tcap reveal">Same font. Same button. The only thing that changes is the noun &mdash; and whether you bothered to read it.</p>
+      <p class="tknife reveal">Nobody changes the font when the noun gets worse. That was the deal you signed in the first hour.</p>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="sec">
+    <div class="wrap">
+      <p class="eyebrow reveal">At a glance</p>
+      <div class="feats reveal">
+        <div class="ft"><div class="fn">Genre</div><div class="fb"><b>Single-player management / personnel sim</b> with narrative &amp; satirical weight. Premium, PC-first.</div></div>
+        <div class="ft"><div class="fn">Core fantasy</div><div class="fb">Run a private military company through a fog of incomplete information &mdash; and find out, too late, what you built.</div></div>
+        <div class="ft"><div class="fn">The hook</div><div class="fb">Aggregation loss &amp; the honest lie: a granularity model that goes <b>past</b> Football Manager and means it.</div></div>
+        <div class="ft"><div class="fn">Replayability</div><div class="fb">No scripted escalation. The campaign's shape emerges from your hiring &mdash; every run drifts to a different company.</div></div>
+        <div class="ft"><div class="fn">Identity</div><div class="fb">A fully-realised art &amp; tone direction (this site is built in it).<br> A classified-dossier house style.</div></div>
+        <div class="ft"><div class="fn">Audience</div><div class="fb">The overlap of deep-strategy lifers and narrative-sim players: the people who read the wiki <b>and</b> the subtext.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LINEAGE -->
+  <section class="sec">
+    <div class="wrap">
+      <p class="eyebrow reveal">Positioning</p>
+      <p class="forfans reveal">For the players who loved <b>Metal Gear</b>, <b>Suzerain</b>, <b>Football Manager</b>, and <b>Crusader Kings</b>. and wished one game had the spine to be all four.</p>
+      <p class="market reveal">It sits in a gap the market keeps proving is real: <strong>deep, legible systems</strong> on one side and <strong>authored, uncomfortable storytelling</strong> on the other. Stats show that a hardcore simulation with a strong point of view doesn't fragment its audience - it compounds it. Fog of People is engineered for that overlap: a sim hardcore enough to be tabbed-into for a hundred hours, wrapped around satire pointed enough to be talked about.</p>
+    </div>
+  </section>
+
+  <!-- STATUS / ASK -->
+  <section class="sec" id="ask">
+    <div class="wrap">
+      <p class="eyebrow reveal">Status &amp; the ask</p>
+      <div class="status">
+        <div class="reveal">
+          <div class="srow"><span class="sk">Stage</span><span class="sv">Concept proven on paper. Full design bible drafted; core systems and tone locked. <br><span class="ed">[ prototyping ]</span></span></div>
+          <div class="srow"><span class="sk">In hand</span><span class="sv">Design bible, systems architecture, art, music, &amp; UI direction, vertical-slice plan, funding plan. <span class="ed"></span></span></div>
+          <div class="srow"><span class="sk">Team</span><span class="sv"><span class="ed">[ solo dev with industry experience ] <br>[ community focussed ]</span></span></div>
+          <div class="srow"><span class="sk">Seeking</span><span class="sv">A partner comfortable with deep-systems games and a strong authorial voice; funding to vertical slice.</span></div>
+        </div>
+        <div class="ask reveal">
+          <p class="ak">For publishers</p>
+          <p class="at">We'd like to show you the build.</p>
+          <p class="ad">The full design bible and prototype materials are available. We're looking for one partner who reads "a granularity sim about the cost of not looking closer" and leans in rather than blinks.</p>
+          <p class="contact"><span class="ed">[ bane williams ]</span> &middot; <span class="ed">press@fogofpeople.com</span><br><span class="ed"> <a href="https://www.linkedin.com/in/banewilliams/" style="color: inherit; text-decoration: inherit;">[ linkedin ]</a></span></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pfoot">
+    <div class="wrap row"><span class="fl">Fog of People</span><span class="fr">every number is a lie you can afford</span></div>
+    <div class="wrap"><p class="meta">Pitch material &middot; concept stage &middot; not for public distribution &middot; &copy; bane williams</p></div>
+  </section>
+
+</div>
+
+<script>
+(function(){
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* reveal on scroll */
+  (function(){
+    var els = [].slice.call(document.querySelectorAll('.reveal'));
+    if(reduce || !('IntersectionObserver' in window)){ els.forEach(function(e){e.classList.add('in')}); return; }
+    var io = new IntersectionObserver(function(es){ es.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target);} }); }, {rootMargin:'0px 0px -8% 0px', threshold:.12});
+    els.forEach(function(e){ io.observe(e); });
+  })();
+
+  /* Vasquez grab-lock choreography */
+  (function(){
+    var pin=document.getElementById('vpin'), manifest=document.getElementById('heroManifest'),
+        axis=document.getElementById('axisBlock'), pillars=document.getElementById('pillarsSec'),
+        tone=document.getElementById('toneSec'), heroRow=document.getElementById('heroVasquez'),
+        ttxt=pin && pin.querySelector('.ttxt'), track=pin && pin.querySelector('.vp-track');
+    if(!pin||!manifest||!axis||!pillars||!tone) return;
+    if(reduce) return;
+    var ticking=false;
+    function frame(){
+      ticking=false;
+      var vh=window.innerHeight||document.documentElement.clientHeight;
+      var vRowB = heroRow ? heroRow.getBoundingClientRect().bottom : manifest.getBoundingClientRect().bottom;
+      var aT=axis.getBoundingClientRect().top;
+      var pT=pillars.getBoundingClientRect().top;
+      var tR=tone.getBoundingClientRect();
+      var pinned   = vRowB < 48;
+      var deep     = aT < vh*0.69;
+      var recruited= pT < vh*0.50;
+      var flaw     = tR.top < vh*0.95;
+      var redact   = tR.top < vh*0.52;
+      var gone     = tR.bottom < vh*1.08;
+      pin.classList.toggle('show',     pinned && !gone);
+      pin.classList.toggle('deep',     pinned && deep && !gone);
+      pin.classList.toggle('recruited',pinned && recruited && !gone);
+      pin.classList.toggle('flaw',     pinned && flaw && !gone);
+      pin.classList.toggle('redact',   pinned && redact && !gone);
+      pin.classList.toggle('gone',     gone);
+      if(heroRow) heroRow.classList.toggle('lifted', pinned && !gone);
+      if(ttxt && track){
+        if(recruited && !gone){ ttxt.textContent='Recruited'; track.classList.add('green'); }
+        else { ttxt.textContent='Tracking'; track.classList.remove('green'); }
+      }
+    }
+    function onScroll(){ if(!ticking){ticking=true; requestAnimationFrame(frame);} }
+    window.addEventListener('scroll', onScroll, {passive:true});
+    window.addEventListener('resize', onScroll);
+    frame();
+  })();
+
+  /* Live approval queue */
+  (function(){
+    var slotA=document.getElementById('slotA'), slotB=document.getElementById('slotB');
+    if(!slotA||!slotB) return;
+    var elApproved=document.getElementById('qApproved'), elLeft=document.getElementById('qLeft'), elLedger=document.getElementById('qLedger');
+
+    function rd(txt, cold){ return '<span class="rd'+(cold?' cold':'')+'" tabindex="0">'+txt+'</span>'; }
+    var ITEMS=[
+      {n:4471, t:'Coffee &amp; sundries', f:'<span class="lab">amount:</span> $1,240<br><span class="lab">risk:</span> none'},
+      {n:4472, t:'Uniform reorder', f:'<span class="lab">amount:</span> $8,900<br><span class="lab">note:</span> morale, allegedly'},
+      {n:4473, t:'Bar tab &mdash; Kestrel, V.', f:'<span class="lab">amount:</span> $2,310<br><span class="lab">note:</span> '+rd('third one this month')},
+      {n:4474, t:'Hazard pay dispute', f:'<span class="lab">danger:</span> 4<br><span class="lab">note:</span> they noticed the hazard'},
+      {n:4475, t:'Drone lease', f:'<span class="lab">units:</span> 6<br><span class="lab">optics:</span> civilian-grade &#10003;'},
+      {n:4476, t:'Press retainer', f:'<span class="lab">amount:</span> $40,000<br><span class="lab">note:</span> to call the next one "stabilisation"'},
+      {n:4477, t:'Medevac shortfall', f:'<span class="lab">note:</span> '+rd('we do not bring all of them home')},
+      {n:4478, t:'Contract &mdash; "site security"', f:'<span class="lab">client:</span> '+rd('redacted mining concern')+'<br><span class="lab">fee:</span> $1.2M'},
+      {n:4479, t:'Detainee transfer', f:'<span class="lab">count:</span> 14<br><span class="lab">note:</span> '+rd('no manifest kept')},
+      {n:4480, t:'Contract &mdash; "pacification"', f:'<span class="lab">district:</span> 9<br><span class="lab">note:</span> '+rd('reclassified "combatant" per client', true)},
+      {n:4481, t:'Contract &mdash; the district school', f:'<span class="lab">target:</span> compound (occupied)<br><span class="lab">note:</span> '+rd('age bracket present', true), bad:true},
+      {n:4482, t:'Internal audit request', f:'<span class="lab">scope:</span> approvals #4480&ndash;81<br><span class="lab">note:</span> someone is asking'}
+    ];
+    var qi=0, approved=0, ledger=0;
+    var total=ITEMS.length;
+    function nextItem(){ if(qi>=ITEMS.length) return null; return ITEMS[qi++]; }
+
+    function fill(slot, item){
+      slot.className='ac';
+      if(!item){
+        slot.innerHTML='<div class="ah">Queue</div><div class="at">&mdash; clear &mdash;</div><div class="af">Nothing left to approve. You approved all of it. The font never once changed.</div>';
+        return;
+      }
+      if(item.bad) slot.classList.add('bad');
+      slot.dataset.bad = item.bad?'1':'';
+      slot.dataset.looked='';
+      slot.innerHTML =
+        '<span class="stamp">Approved</span>'+
+        '<div class="ah">Approval &middot; #'+item.n+'</div>'+
+        '<div class="at">'+item.t+'</div>'+
+        '<div class="af">'+item.f+'</div>'+
+        '<button class="btn" type="button">Approve</button>'+
+        '<div class="conseq"></div>';
+      // track whether the reader chose to look at any redaction in this card
+      [].slice.call(slot.querySelectorAll('.rd')).forEach(function(r){
+        var mark=function(){ slot.dataset.looked='1'; };
+        r.addEventListener('mouseenter', mark); r.addEventListener('focus', mark);
+      });
+      slot.querySelector('.btn').addEventListener('click', function(){ approve(slot, item); }, {once:true});
+    }
+
+    function approve(slot, item){
+      var btn=slot.querySelector('.btn'); if(btn){ btn.disabled=true; btn.textContent='Approved'; }
+      slot.classList.add('done');
+      approved++; if(elApproved) elApproved.textContent=approved;
+      if(elLeft) elLeft.textContent=Math.max(0, total-approved);
+      if(item.bad){
+        ledger++; if(elLedger) elLedger.textContent=ledger;
+        var looked = slot.dataset.looked==='1';
+        var c=slot.querySelector('.conseq');
+        if(c) c.innerHTML = looked
+          ? 'You read it. You approved it anyway. The ledger does not care which.'
+          : 'You did not read it. It is on the ledger now &mdash; and it does not come off.';
+      }
+      setTimeout(function(){ fill(slot, nextItem()); }, 1100);
+    }
+
+    fill(slotA, nextItem());
+    fill(slotB, nextItem());
+  })();
+})();
+</script>
